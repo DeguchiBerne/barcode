@@ -2,50 +2,84 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Leitor de Código → Google Sheets</title>
   <script src="https://unpkg.com/html5-qrcode"></script>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body {
-      margin: 0; padding: 16px;
+    html, body {
+      margin: 0; padding: 0;
+      width: 100%; min-height: 100dvh;
       background: #121212; color: #f1f1f1;
-      display: flex; flex-direction: column; align-items: center;
-    }
-    .container { width: 100%; max-width: 480px; }
-    h1 { font-size: 1.2rem; margin: 0 0 12px; text-align: center; }
-
-    /* Seletor de modo */
-    .mode-box {
-      background: #1e1e1e; padding: 12px; border-radius: 10px;
-      border: 1px solid #2e2e2e; margin-bottom: 12px;
-    }
-    .mode-title {
-      font-size: 0.85rem; color: #a3a3a3; margin: 0 0 8px; text-align: center;
-    }
-    .mode-buttons { display: flex; gap: 8px; }
-    .btn-mode {
-      flex: 1; padding: 10px; border-radius: 8px; border: 2px solid #333;
-      background: #141414; color: #d4d4d4; font-weight: 600; font-size: 0.9rem;
-      cursor: pointer; transition: 0.15s;
-    }
-    .btn-mode.active {
-      border-color: #22c55e; background: #14532d; color: #ffffff;
+      overflow-x: hidden;
     }
 
-    /* Área da câmera + linha guia */
+    .app {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Topo compacto */
+    .topbar {
+      width: 100%;
+      padding: 10px 12px;
+      background: #181818;
+      border-bottom: 1px solid #2a2a2a;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .topbar h1 {
+      font-size: 1rem;
+      margin: 0;
+      white-space: nowrap;
+    }
+    .topbar input {
+      flex: 1;
+      min-width: 0;
+      padding: 8px 10px;
+      font-size: 0.9rem;
+    }
+
+    /* Área principal */
+    .main-grid {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Câmera ocupando 100% da largura */
+    .camera-section {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
     .reader-wrapper {
-      position: relative; width: 100%; border-radius: 10px; overflow: hidden;
-      background: #000; min-height: 260px; border: 2px solid #2e2e2e;
+      position: relative;
+      width: 100%;
+      background: #000;
+      min-height: 260px;
+      overflow: hidden;
     }
-    #reader { width: 100%; }
+    #reader {
+      width: 100% !important;
+      border: none !important;
+    }
+    #reader video {
+      width: 100% !important;
+      height: auto !important;
+      object-fit: cover;
+    }
 
     #qr-shaded-region {
       border-color: rgba(0, 0, 0, 0.72) !important;
     }
+
     .laser-line {
       display: none;
-      position: absolute; left: 10%; right: 10%; top: 50%;
+      position: absolute; left: 4%; right: 4%; top: 50%;
       height: 2px; background: #ef4444;
       box-shadow: 0 0 8px #ef4444;
       pointer-events: none; z-index: 10;
@@ -54,15 +88,41 @@
 
     .scan-hint {
       position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
-      background: rgba(0, 0, 0, 0.75); color: #e5e5e5;
+      background: rgba(0, 0, 0, 0.78); color: #e5e5e5;
       padding: 4px 10px; border-radius: 999px; font-size: 0.78rem;
       white-space: nowrap; pointer-events: none; z-index: 10;
       display: none;
     }
     .scan-hint.visible { display: block; }
 
-    /* Botões principais */
-    .controls { display: flex; gap: 8px; margin-top: 12px; }
+    /* Painel de controles 100% largura */
+    .panel {
+      width: 100%;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .mode-buttons {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+    }
+    .btn-mode {
+      flex: 1; padding: 10px; border-radius: 8px; border: 2px solid #333;
+      background: #1a1a1a; color: #d4d4d4; font-weight: 600; font-size: 0.9rem;
+      cursor: pointer; transition: 0.15s;
+    }
+    .btn-mode.active {
+      border-color: #22c55e; background: #14532d; color: #ffffff;
+    }
+
+    .controls {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+    }
     button.action {
       flex: 1; padding: 12px; border: none; border-radius: 8px;
       font-size: 1rem; font-weight: 600; cursor: pointer;
@@ -71,15 +131,19 @@
     .btn-stop  { background: #dc2626; color: #fff; }
     .btn-send  { background: #2563eb; color: #fff; flex: 0 0 auto; padding: 10px 16px; }
 
-    .field { margin-top: 10px; display: flex; gap: 8px; }
-    .token-field { margin-top: 0; margin-bottom: 12px; }
+    .field {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+    }
     input {
       width: 100%; padding: 10px 12px; border-radius: 8px;
       border: 1px solid #333; background: #1e1e1e; color: #fff; font-size: 0.95rem;
     }
 
     #status {
-      margin-top: 12px; padding: 10px 12px; border-radius: 8px;
+      width: 100%;
+      padding: 10px 12px; border-radius: 8px;
       background: #1e1e1e; font-size: 0.92rem; text-align: center;
       min-height: 42px; display: flex; align-items: center; justify-content: center;
     }
@@ -87,58 +151,88 @@
     .warn { background: #713f12 !important; color: #fef08a; }
     .err  { background: #7f1d1d !important; color: #fecaca; }
 
-    h2 { font-size: 0.95rem; margin: 16px 0 8px; color: #a3a3a3; }
-    #historico { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
-    #historico li {
-      background: #1e1e1e; padding: 10px 12px; border-radius: 8px;
-      display: flex; justify-content: space-between; font-size: 0.9rem;
+    h2 { font-size: 0.9rem; margin: 4px 0 0; color: #a3a3a3; }
+    #historico {
+      list-style: none; padding: 0; margin: 0;
+      display: flex; flex-direction: column; gap: 6px;
     }
-    .hora { color: #9ca3af; font-size: 0.8rem; }
+    #historico li {
+      background: #1e1e1e; padding: 9px 12px; border-radius: 8px;
+      display: flex; justify-content: space-between; font-size: 0.88rem;
+    }
+    .hora { color: #9ca3af; font-size: 0.78rem; }
+
+    /* Modo Paisagem (celular deitado): câmera à esquerda, controles à direita */
+    @media (orientation: landscape) and (min-width: 600px) {
+      .main-grid {
+        flex-direction: row;
+        align-items: stretch;
+        min-height: calc(100dvh - 55px);
+      }
+      .camera-section {
+        flex: 1.4;
+        background: #000;
+        justify-content: center;
+      }
+      .reader-wrapper {
+        height: 100%;
+        min-height: 100%;
+        display: flex;
+        align-items: center;
+      }
+      .panel {
+        flex: 1;
+        max-width: 380px;
+        overflow-y: auto;
+        border-left: 1px solid #2a2a2a;
+      }
+    }
   </style>
 </head>
 <body>
-  <div class="container">
-    <h1>Leitor → Google Sheets</h1>
-
-    <!-- Campo de senha/PIN salvo no localStorage -->
-    <div class="field token-field">
+  <div class="app">
+    <div class="topbar">
+      <h1>Leitor Sheets</h1>
       <input id="token" type="password" placeholder="Chave secreta (PIN)" autocomplete="off" />
     </div>
 
-    <!-- Escolha do tipo de leitura -->
-    <div class="mode-box">
-      <p class="mode-title">1. Escolha o que deseja ler:</p>
-      <div class="mode-buttons">
-        <button id="modeBarcode" class="btn-mode active" type="button">Código de Barras</button>
-        <button id="modeQr" class="btn-mode" type="button">QR Code</button>
+    <div class="main-grid">
+      <!-- Câmera em largura total -->
+      <div class="camera-section">
+        <div class="reader-wrapper">
+          <div id="reader"></div>
+          <div id="laser" class="laser-line"></div>
+          <div id="scanHint" class="scan-hint">Alinhe o código na faixa vermelha</div>
+        </div>
+      </div>
+
+      <!-- Controles -->
+      <div class="panel">
+        <div class="mode-buttons">
+          <button id="modeBarcode" class="btn-mode active" type="button">Código de Barras</button>
+          <button id="modeQr" class="btn-mode" type="button">QR Code</button>
+        </div>
+
+        <div class="controls">
+          <button id="btnStart" class="action btn-start">Iniciar Câmera</button>
+          <button id="btnStop" class="action btn-stop" style="display:none;">Parar Câmera</button>
+        </div>
+
+        <div id="status">Informe o PIN, escolha o modo e toque em Iniciar Câmera.</div>
+
+        <div class="field">
+          <input id="obs" type="text" placeholder="Observação opcional (ex: Sala 3, Lote A)" />
+        </div>
+
+        <div class="field">
+          <input id="manual" type="text" placeholder="Digitar código manualmente..." />
+          <button id="btnManual" class="action btn-send">Enviar</button>
+        </div>
+
+        <h2>Últimas leituras</h2>
+        <ul id="historico"></ul>
       </div>
     </div>
-
-    <!-- Câmera com indicação da área -->
-    <div class="reader-wrapper">
-      <div id="reader"></div>
-      <div id="laser" class="laser-line"></div>
-      <div id="scanHint" class="scan-hint">Alinhe o código dentro da janela</div>
-    </div>
-
-    <div class="controls">
-      <button id="btnStart" class="action btn-start">Iniciar Câmera</button>
-      <button id="btnStop" class="action btn-stop" style="display:none;">Parar</button>
-    </div>
-
-    <div class="field">
-      <input id="obs" type="text" placeholder="Observação opcional (ex: Sala 3, Lote A)" />
-    </div>
-
-    <div class="field">
-      <input id="manual" type="text" placeholder="Digitar código manualmente..." />
-      <button id="btnManual" class="action btn-send">Enviar</button>
-    </div>
-
-    <div id="status">Informe o PIN, escolha o modo e toque em Iniciar Câmera.</div>
-
-    <h2>Últimas leituras</h2>
-    <ul id="historico"></ul>
   </div>
 
   <script>
@@ -269,17 +363,29 @@
           return { width: lado, height: lado };
         }
         return {
-          width: Math.floor(viewfinderWidth * 0.82),
-          height: Math.floor(Math.min(100, viewfinderHeight * 0.30))
+          width: Math.floor(viewfinderWidth * 0.92),
+          height: Math.floor(Math.min(130, viewfinderHeight * 0.35))
         };
       };
 
-      scanner = new Html5Qrcode("reader", { formatsToSupport: formatos });
+      scanner = new Html5Qrcode("reader", {
+        formatsToSupport: formatos,
+        useBarCodeDetectorIfSupported: true
+      });
 
       try {
         await scanner.start(
           { facingMode: "environment" },
-          { fps: 12, qrbox: qrboxFunction },
+          {
+            fps: 15,
+            qrbox: qrboxFunction,
+            videoConstraints: {
+              facingMode: "environment",
+              width: { ideal: 1920 },
+              height: { ideal: 1080 },
+              focusMode: "continuous"
+            }
+          },
           onScanSuccess
         );
         rodando = true;
@@ -288,7 +394,7 @@
         laserEl.classList.toggle("visible", modoAtual === "barcode");
         scanHintEl.textContent = modoAtual === "qr"
           ? "Centralize o QR Code no quadrado"
-          : "Alinhe o código de barras na faixa vermelha";
+          : "Alinhe o código na horizontal (com folga nas pontas)";
         scanHintEl.classList.add("visible");
         setStatus(`Lendo ${modoAtual === "qr" ? "QR Code" : "Código de Barras"}...`);
       } catch (err) {
