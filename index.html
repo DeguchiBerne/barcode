@@ -2,84 +2,50 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Leitor de Código → Google Sheets</title>
   <script src="https://unpkg.com/html5-qrcode"></script>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    html, body {
-      margin: 0; padding: 0;
-      width: 100%; min-height: 100dvh;
+    body {
+      margin: 0; padding: 16px;
       background: #121212; color: #f1f1f1;
-      overflow-x: hidden;
+      display: flex; flex-direction: column; align-items: center;
+    }
+    .container { width: 100%; max-width: 480px; }
+    h1 { font-size: 1.2rem; margin: 0 0 12px; text-align: center; }
+
+    /* Seletor de modo */
+    .mode-box {
+      background: #1e1e1e; padding: 12px; border-radius: 10px;
+      border: 1px solid #2e2e2e; margin-bottom: 12px;
+    }
+    .mode-title {
+      font-size: 0.85rem; color: #a3a3a3; margin: 0 0 8px; text-align: center;
+    }
+    .mode-buttons { display: flex; gap: 8px; }
+    .btn-mode {
+      flex: 1; padding: 10px; border-radius: 8px; border: 2px solid #333;
+      background: #141414; color: #d4d4d4; font-weight: 600; font-size: 0.9rem;
+      cursor: pointer; transition: 0.15s;
+    }
+    .btn-mode.active {
+      border-color: #22c55e; background: #14532d; color: #ffffff;
     }
 
-    .app {
-      width: 100%;
-      display: flex;
-      flex-direction: column;
-    }
-
-    /* Topo compacto */
-    .topbar {
-      width: 100%;
-      padding: 10px 12px;
-      background: #181818;
-      border-bottom: 1px solid #2a2a2a;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .topbar h1 {
-      font-size: 1rem;
-      margin: 0;
-      white-space: nowrap;
-    }
-    .topbar input {
-      flex: 1;
-      min-width: 0;
-      padding: 8px 10px;
-      font-size: 0.9rem;
-    }
-
-    /* Área principal */
-    .main-grid {
-      width: 100%;
-      display: flex;
-      flex-direction: column;
-    }
-
-    /* Câmera ocupando 100% da largura */
-    .camera-section {
-      width: 100%;
-      display: flex;
-      flex-direction: column;
-    }
-
+    /* Área da câmera + linha guia */
     .reader-wrapper {
-      position: relative;
-      width: 100%;
-      background: #000;
-      min-height: 260px;
-      overflow: hidden;
+      position: relative; width: 100%; border-radius: 10px; overflow: hidden;
+      background: #000; min-height: 260px; border: 2px solid #2e2e2e;
     }
-    #reader {
-      width: 100% !important;
-      border: none !important;
-    }
-    #reader video {
-      width: 100% !important;
-      height: auto !important;
-      object-fit: cover;
-    }
+    #reader { width: 100%; }
 
     #qr-shaded-region {
       border-color: rgba(0, 0, 0, 0.72) !important;
     }
-
     .laser-line {
       display: none;
-      position: absolute; left: 4%; right: 4%; top: 50%;
+      position: absolute; left: 6%; right: 6%; top: 50%;
       height: 2px; background: #ef4444;
       box-shadow: 0 0 8px #ef4444;
       pointer-events: none; z-index: 10;
@@ -88,41 +54,15 @@
 
     .scan-hint {
       position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
-      background: rgba(0, 0, 0, 0.78); color: #e5e5e5;
+      background: rgba(0, 0, 0, 0.75); color: #e5e5e5;
       padding: 4px 10px; border-radius: 999px; font-size: 0.78rem;
       white-space: nowrap; pointer-events: none; z-index: 10;
       display: none;
     }
     .scan-hint.visible { display: block; }
 
-    /* Painel de controles 100% largura */
-    .panel {
-      width: 100%;
-      padding: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .mode-buttons {
-      display: flex;
-      gap: 8px;
-      width: 100%;
-    }
-    .btn-mode {
-      flex: 1; padding: 10px; border-radius: 8px; border: 2px solid #333;
-      background: #1a1a1a; color: #d4d4d4; font-weight: 600; font-size: 0.9rem;
-      cursor: pointer; transition: 0.15s;
-    }
-    .btn-mode.active {
-      border-color: #22c55e; background: #14532d; color: #ffffff;
-    }
-
-    .controls {
-      display: flex;
-      gap: 8px;
-      width: 100%;
-    }
+    /* Botões principais */
+    .controls { display: flex; gap: 8px; margin-top: 12px; }
     button.action {
       flex: 1; padding: 12px; border: none; border-radius: 8px;
       font-size: 1rem; font-weight: 600; cursor: pointer;
@@ -130,20 +70,21 @@
     .btn-start { background: #16a34a; color: #fff; }
     .btn-stop  { background: #dc2626; color: #fff; }
     .btn-send  { background: #2563eb; color: #fff; flex: 0 0 auto; padding: 10px 16px; }
-
-    .field {
-      display: flex;
-      gap: 8px;
-      width: 100%;
+    .btn-upload {
+      width: 100%; margin-top: 12px; padding: 12px; border: none; border-radius: 8px;
+      background: #2563eb; color: #fff; font-size: 1rem; font-weight: 600; cursor: pointer;
     }
+    .btn-upload:disabled { background: #333; color: #777; cursor: not-allowed; }
+
+    .field { margin-top: 10px; display: flex; gap: 8px; }
+    .token-field { margin-top: 0; margin-bottom: 12px; }
     input {
       width: 100%; padding: 10px 12px; border-radius: 8px;
       border: 1px solid #333; background: #1e1e1e; color: #fff; font-size: 0.95rem;
     }
 
     #status {
-      width: 100%;
-      padding: 10px 12px; border-radius: 8px;
+      margin-top: 12px; padding: 10px 12px; border-radius: 8px;
       background: #1e1e1e; font-size: 0.92rem; text-align: center;
       min-height: 42px; display: flex; align-items: center; justify-content: center;
     }
@@ -151,114 +92,108 @@
     .warn { background: #713f12 !important; color: #fef08a; }
     .err  { background: #7f1d1d !important; color: #fecaca; }
 
-    h2 { font-size: 0.9rem; margin: 4px 0 0; color: #a3a3a3; }
-    #historico {
-      list-style: none; padding: 0; margin: 0;
-      display: flex; flex-direction: column; gap: 6px;
+    .list-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin: 16px 0 8px;
     }
-    #historico li {
-      background: #1e1e1e; padding: 9px 12px; border-radius: 8px;
-      display: flex; justify-content: space-between; font-size: 0.88rem;
+    h2 { font-size: 0.95rem; margin: 0; color: #a3a3a3; }
+    .btn-clear-all {
+      background: transparent; border: 1px solid #444; color: #fca5a5;
+      padding: 4px 10px; border-radius: 6px; font-size: 0.78rem; cursor: pointer;
     }
-    .hora { color: #9ca3af; font-size: 0.78rem; }
 
-    /* Modo Paisagem (celular deitado): câmera à esquerda, controles à direita */
-    @media (orientation: landscape) and (min-width: 600px) {
-      .main-grid {
-        flex-direction: row;
-        align-items: stretch;
-        min-height: calc(100dvh - 55px);
-      }
-      .camera-section {
-        flex: 1.4;
-        background: #000;
-        justify-content: center;
-      }
-      .reader-wrapper {
-        height: 100%;
-        min-height: 100%;
-        display: flex;
-        align-items: center;
-      }
-      .panel {
-        flex: 1;
-        max-width: 380px;
-        overflow-y: auto;
-        border-left: 1px solid #2a2a2a;
-      }
+    #fila { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+    #fila li {
+      background: #1e1e1e; padding: 8px 10px; border-radius: 8px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      font-size: 0.9rem;
+    }
+    .item-info { display: flex; flex-direction: column; overflow: hidden; }
+    .item-code { font-weight: 600; word-break: break-all; }
+    .item-meta { color: #9ca3af; font-size: 0.76rem; }
+    .btn-del {
+      background: #7f1d1d; color: #fecaca; border: none; border-radius: 6px;
+      padding: 6px 10px; font-weight: 700; cursor: pointer; flex-shrink: 0;
     }
   </style>
 </head>
 <body>
-  <div class="app">
-    <div class="topbar">
-      <h1>Leitor Sheets</h1>
+  <div class="container">
+    <h1>Leitor → Google Sheets</h1>
+
+    <!-- Campo de senha/PIN salvo no localStorage -->
+    <div class="field token-field">
       <input id="token" type="password" placeholder="Chave secreta (PIN)" autocomplete="off" />
     </div>
 
-    <div class="main-grid">
-      <!-- Câmera em largura total -->
-      <div class="camera-section">
-        <div class="reader-wrapper">
-          <div id="reader"></div>
-          <div id="laser" class="laser-line"></div>
-          <div id="scanHint" class="scan-hint">Alinhe o código na faixa vermelha</div>
-        </div>
-      </div>
-
-      <!-- Controles -->
-      <div class="panel">
-        <div class="mode-buttons">
-          <button id="modeBarcode" class="btn-mode active" type="button">Código de Barras</button>
-          <button id="modeQr" class="btn-mode" type="button">QR Code</button>
-        </div>
-
-        <div class="controls">
-          <button id="btnStart" class="action btn-start">Iniciar Câmera</button>
-          <button id="btnStop" class="action btn-stop" style="display:none;">Parar Câmera</button>
-        </div>
-
-        <div id="status">Informe o PIN, escolha o modo e toque em Iniciar Câmera.</div>
-
-        <div class="field">
-          <input id="obs" type="text" placeholder="Observação opcional (ex: Sala 3, Lote A)" />
-        </div>
-
-        <div class="field">
-          <input id="manual" type="text" placeholder="Digitar código manualmente..." />
-          <button id="btnManual" class="action btn-send">Enviar</button>
-        </div>
-
-        <h2>Últimas leituras</h2>
-        <ul id="historico"></ul>
+    <!-- Escolha do tipo de leitura -->
+    <div class="mode-box">
+      <p class="mode-title">1. Escolha o que deseja ler:</p>
+      <div class="mode-buttons">
+        <button id="modeBarcode" class="btn-mode active" type="button">Código de Barras</button>
+        <button id="modeQr" class="btn-mode" type="button">QR Code</button>
       </div>
     </div>
+
+    <!-- Câmera com indicação da área -->
+    <div class="reader-wrapper">
+      <div id="reader"></div>
+      <div id="laser" class="laser-line"></div>
+      <div id="scanHint" class="scan-hint">Alinhe o código dentro da janela</div>
+    </div>
+
+    <div class="controls">
+      <button id="btnStart" class="action btn-start">Iniciar Câmera</button>
+      <button id="btnStop" class="action btn-stop" style="display:none;">Parar</button>
+    </div>
+
+    <div class="field">
+      <input id="manual" type="text" placeholder="Adicionar código manualmente..." />
+      <button id="btnManual" class="action btn-send">Adicionar</button>
+    </div>
+
+    <div id="status">Informe o PIN, escolha o modo e toque em Iniciar Câmera.</div>
+
+    <!-- Botão de envio em lote -->
+    <button id="btnUpload" class="btn-upload" disabled>Enviar para Planilha (0)</button>
+
+    <div class="list-header">
+      <h2>Capturas pendentes (<span id="contador">0</span>)</h2>
+      <button id="btnClearAll" class="btn-clear-all" type="button" style="display:none;">Limpar tudo</button>
+    </div>
+    <ul id="fila"></ul>
   </div>
 
   <script>
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx7DgLUfvOVitTooxgzZX0JCb44_9Wsp7DhZKLltjW8qafixKBt-cOebN1-NyiEabnn/exec";
     const COOLDOWN_MS = 2500;
+    const LIMITE_PERGUNTA = 10;
 
-    let modoAtual = "barcode"; // "barcode" ou "qr"
+    let modoAtual = "barcode";
     let scanner = null;
     let rodando = false;
     let audioCtx = null;
     let ultimoCodigo = "";
     let ultimaLeitura = 0;
 
+    // Carrega fila pendente do localStorage
+    let filaPendentes = JSON.parse(localStorage.getItem("scanner_fila") || "[]");
+
     const statusEl = document.getElementById("status");
-    const historicoEl = document.getElementById("historico");
+    const filaEl = document.getElementById("fila");
+    const contadorEl = document.getElementById("contador");
     const tokenEl = document.getElementById("token");
-    const obsEl = document.getElementById("obs");
     const manualEl = document.getElementById("manual");
     const btnStart = document.getElementById("btnStart");
     const btnStop = document.getElementById("btnStop");
+    const btnUpload = document.getElementById("btnUpload");
+    const btnClearAll = document.getElementById("btnClearAll");
     const btnModeBarcode = document.getElementById("modeBarcode");
     const btnModeQr = document.getElementById("modeQr");
     const laserEl = document.getElementById("laser");
     const scanHintEl = document.getElementById("scanHint");
 
-    // Carrega e salva o PIN automaticamente no navegador
+    // Carrega e salva o PIN automaticamente
     tokenEl.value = localStorage.getItem("scanner_token") || "";
     tokenEl.addEventListener("input", () => {
       localStorage.setItem("scanner_token", tokenEl.value.trim());
@@ -298,43 +233,93 @@
       osc.stop(audioCtx.currentTime + 0.12);
     }
 
-    async function enviarParaPlanilha(codigo, formato) {
+    function salvarFila() {
+      localStorage.setItem("scanner_fila", JSON.stringify(filaPendentes));
+      renderizarFila();
+    }
+
+    function renderizarFila() {
+      const qtd = filaPendentes.length;
+      contadorEl.textContent = qtd;
+      btnUpload.textContent = `Enviar para Planilha (${qtd})`;
+      btnUpload.disabled = qtd === 0;
+      btnClearAll.style.display = qtd > 0 ? "inline-block" : "none";
+
+      filaEl.innerHTML = "";
+      filaPendentes.forEach((item, index) => {
+        const li = document.createElement("li");
+        li.innerHTML = `
+          <div class="item-info">
+            <span class="item-code">${item.codigo}</span>
+            <span class="item-meta">${item.formato} • ${item.hora}</span>
+          </div>
+          <button class="btn-del" type="button" title="Excluir leitura" onclick="excluirItem(${index})">✕</button>
+        `;
+        filaEl.appendChild(li);
+      });
+    }
+
+    window.excluirItem = function(index) {
+      const removido = filaPendentes.splice(index, 1)[0];
+      salvarFila();
+      setStatus(`Excluído: ${removido.codigo}`, "warn");
+    };
+
+    function adicionarNaFila(codigo, formato) {
+      const hora = new Date().toLocaleTimeString("pt-BR");
+      filaPendentes.push({ codigo, formato, hora });
+      salvarFila();
+      setStatus(`Capturado (${filaPendentes.length}): ${codigo}`, "ok");
+
+      // Pergunta se deseja enviar ao atingir 10 códigos (ou múltiplos de 10)
+      if (filaPendentes.length > 0 && filaPendentes.length % LIMITE_PERGUNTA === 0) {
+        setTimeout(() => {
+          const confirmar = confirm(
+            `Você já capturou ${filaPendentes.length} códigos.\nDeseja enviar todos para a planilha agora?`
+          );
+          if (confirmar) {
+            enviarLoteParaPlanilha();
+          }
+        }, 150);
+      }
+    }
+
+    async function enviarLoteParaPlanilha() {
+      if (filaPendentes.length === 0) return;
+
       const token = tokenEl.value.trim();
       if (!token) {
         setStatus("Digite a chave secreta (PIN) antes de enviar.", "err");
         return;
       }
 
-      setStatus(`Enviando ${codigo}...`, "warn");
+      btnUpload.disabled = true;
+      setStatus(`Enviando ${filaPendentes.length} códigos...`, "warn");
+
       try {
         const resp = await fetch(SCRIPT_URL, {
           method: "POST",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
           body: JSON.stringify({
             token: token,
-            codigo: codigo,
-            formato: formato,
-            obs: obsEl.value.trim()
+            codigos: filaPendentes.map(item => item.codigo)
           })
         });
+
         const json = await resp.json();
         if (json.status === "ok") {
-          setStatus(`Salvo (${formato}): ${codigo}`, "ok");
-          adicionarHistorico(codigo, formato);
+          const totalEnviado = filaPendentes.length;
+          filaPendentes = [];
+          salvarFila();
+          setStatus(`${totalEnviado} códigos enviados com sucesso!`, "ok");
         } else {
           setStatus(`Erro no script: ${json.mensagem}`, "err");
+          btnUpload.disabled = false;
         }
       } catch (e) {
-        setStatus("Erro de conexão ao enviar.", "err");
+        setStatus("Erro de conexão ao enviar. Os códigos continuam salvos na lista.", "err");
+        btnUpload.disabled = false;
       }
-    }
-
-    function adicionarHistorico(codigo, formato) {
-      const li = document.createElement("li");
-      const hora = new Date().toLocaleTimeString("pt-BR");
-      li.innerHTML = `<span><strong>${codigo}</strong> <small style="color:#9ca3af">(${formato})</small></span><span class="hora">${hora}</span>`;
-      historicoEl.prepend(li);
-      if (historicoEl.children.length > 15) historicoEl.lastChild.remove();
     }
 
     function onScanSuccess(decodedText, decodedResult) {
@@ -348,7 +333,7 @@
       if (navigator.vibrate) navigator.vibrate(80);
 
       const formato = decodedResult?.result?.format?.formatName || (modoAtual === "qr" ? "QR_CODE" : "BARCODE");
-      enviarParaPlanilha(decodedText, formato);
+      adicionarNaFila(decodedText, formato);
     }
 
     async function iniciarCamera() {
@@ -434,13 +419,25 @@
     btnModeQr.addEventListener("click", () => trocarModo("qr"));
     btnStart.addEventListener("click", iniciarCamera);
     btnStop.addEventListener("click", pararCamera);
+    btnUpload.addEventListener("click", enviarLoteParaPlanilha);
+
+    btnClearAll.addEventListener("click", () => {
+      if (confirm("Deseja apagar todas as capturas pendentes?")) {
+        filaPendentes = [];
+        salvarFila();
+        setStatus("Lista limpa.", "warn");
+      }
+    });
 
     document.getElementById("btnManual").addEventListener("click", () => {
       const codigo = manualEl.value.trim();
       if (!codigo) return;
-      enviarParaPlanilha(codigo, "MANUAL");
+      adicionarNaFila(codigo, "MANUAL");
       manualEl.value = "";
     });
+
+    // Renderiza itens que já estavam pendentes ao abrir a página
+    renderizarFila();
   </script>
 </body>
 </html>
