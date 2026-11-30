@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Leitor de Código → Google Sheets</title>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0; padding: 16px;
+      background: #121212; color: #f1f1f1;
+      display: flex; flex-direction: column; align-items: center;
+    }
+    .container { width: 100%; max-width: 480px; }
+    h1 { font-size: 1.2rem; margin: 0 0 12px; text-align: center; }
+
+    /* Seletor de modo */
+    .mode-box {
+      background: #1e1e1e; padding: 12px; border-radius: 10px;
+      border: 1px solid #2e2e2e; margin-bottom: 12px;
+    }
+    .mode-title {
+      font-size: 0.85rem; color: #a3a3a3; margin: 0 0 8px; text-align: center;
+    }
+    .mode-buttons { display: flex; gap: 8px; }
+    .btn-mode {
+      flex: 1; padding: 10px; border-radius: 8px; border: 2px solid #333;
+      background: #141414; color: #d4d4d4; font-weight: 600; font-size: 0.9rem;
+      cursor: pointer; transition: 0.15s;
+    }
+    .btn-mode.active {
+      border-color: #22c55e; background: #14532d; color: #ffffff;
+    }
+
+    /* Área da câmera + linha guia */
+    .reader-wrapper {
+      position: relative; width: 100%; border-radius: 10px; overflow: hidden;
+      background: #000; min-height: 260px; border: 2px solid #2e2e2e;
+    }
+    #reader { width: 100%; }
+
+    #qr-shaded-region {
+      border-color: rgba(0, 0, 0, 0.72) !important;
+    }
+    .laser-line {
+      display: none;
+      position: absolute; left: 10%; right: 10%; top: 50%;
+      height: 2px; background: #ef4444;
+      box-shadow: 0 0 8px #ef4444;
+      pointer-events: none; z-index: 10;
+    }
+    .laser-line.visible { display: block; }
+
+    .scan-hint {
+      position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.75); color: #e5e5e5;
+      padding: 4px 10px; border-radius: 999px; font-size: 0.78rem;
+      white-space: nowrap; pointer-events: none; z-index: 10;
+      display: none;
+    }
+    .scan-hint.visible { display: block; }
+
+    /* Botões principais */
+    .controls { display: flex; gap: 8px; margin-top: 12px; }
+    button.action {
+      flex: 1; padding: 12px; border: none; border-radius: 8px;
+      font-size: 1rem; font-weight: 600; cursor: pointer;
+    }
+    .btn-start { background: #16a34a; color: #fff; }
+    .btn-stop  { background: #dc2626; color: #fff; }
+    .btn-send  { background: #2563eb; color: #fff; flex: 0 0 auto; padding: 10px 16px; }
+
+    .field { margin-top: 10px; display: flex; gap: 8px; }
+    .token-field { margin-top: 0; margin-bottom: 12px; }
+    input {
+      width: 100%; padding: 10px 12px; border-radius: 8px;
+      border: 1px solid #333; background: #1e1e1e; color: #fff; font-size: 0.95rem;
+    }
+
+    #status {
+      margin-top: 12px; padding: 10px 12px; border-radius: 8px;
+      background: #1e1e1e; font-size: 0.92rem; text-align: center;
+      min-height: 42px; display: flex; align-items: center; justify-content: center;
+    }
+    .ok   { background: #14532d !important; color: #bbf7d0; }
+    .warn { background: #713f12 !important; color: #fef08a; }
+    .err  { background: #7f1d1d !important; color: #fecaca; }
+
+    h2 { font-size: 0.95rem; margin: 16px 0 8px; color: #a3a3a3; }
+    #historico { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+    #historico li {
+      background: #1e1e1e; padding: 10px 12px; border-radius: 8px;
+      display: flex; justify-content: space-between; font-size: 0.9rem;
+    }
+    .hora { color: #9ca3af; font-size: 0.8rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Leitor → Google Sheets</h1>
+
+    <!-- Campo de senha/PIN salvo no localStorage -->
+    <div class="field token-field">
+      <input id="token" type="password" placeholder="Chave secreta (PIN)" autocomplete="off" />
+    </div>
+
+    <!-- Escolha do tipo de leitura -->
+    <div class="mode-box">
+      <p class="mode-title">1. Escolha o que deseja ler:</p>
+      <div class="mode-buttons">
+        <button id="modeBarcode" class="btn-mode active" type="button">Código de Barras</button>
+        <button id="modeQr" class="btn-mode" type="button">QR Code</button>
+      </div>
+    </div>
+
+    <!-- Câmera com indicação da área -->
+    <div class="reader-wrapper">
+      <div id="reader"></div>
+      <div id="laser" class="laser-line"></div>
+      <div id="scanHint" class="scan-hint">Alinhe o código dentro da janela</div>
+    </div>
+
+    <div class="controls">
+      <button id="btnStart" class="action btn-start">Iniciar Câmera</button>
+      <button id="btnStop" class="action btn-stop" style="display:none;">Parar</button>
+    </div>
+
+    <div class="field">
+      <input id="obs" type="text" placeholder="Observação opcional (ex: Sala 3, Lote A)" />
+    </div>
+
+    <div class="field">
+      <input id="manual" type="text" placeholder="Digitar código manualmente..." />
+      <button id="btnManual" class="action btn-send">Enviar</button>
+    </div>
+
+    <div id="status">Informe o PIN, escolha o modo e toque em Iniciar Câmera.</div>
+
+    <h2>Últimas leituras</h2>
+    <ul id="historico"></ul>
+  </div>
+
+  <script>
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx7DgLUfvOVitTooxgzZX0JCb44_9Wsp7DhZKLltjW8qafixKBt-cOebN1-NyiEabnn/exec";
+    const COOLDOWN_MS = 2500;
+
+    let modoAtual = "barcode"; // "barcode" ou "qr"
+    let scanner = null;
+    let rodando = false;
+    let audioCtx = null;
+    let ultimoCodigo = "";
+    let ultimaLeitura = 0;
+
+    const statusEl = document.getElementById("status");
+    const historicoEl = document.getElementById("historico");
+    const tokenEl = document.getElementById("token");
+    const obsEl = document.getElementById("obs");
+    const manualEl = document.getElementById("manual");
+    const btnStart = document.getElementById("btnStart");
+    const btnStop = document.getElementById("btnStop");
+    const btnModeBarcode = document.getElementById("modeBarcode");
+    const btnModeQr = document.getElementById("modeQr");
+    const laserEl = document.getElementById("laser");
+    const scanHintEl = document.getElementById("scanHint");
+
+    // Carrega e salva o PIN automaticamente no navegador
+    tokenEl.value = localStorage.getItem("scanner_token") || "";
+    tokenEl.addEventListener("input", () => {
+      localStorage.setItem("scanner_token", tokenEl.value.trim());
+    });
+
+    const FORMATOS_BARCODE = [
+      Html5QrcodeSupportedFormats.CODE_128,
+      Html5QrcodeSupportedFormats.CODE_39,
+      Html5QrcodeSupportedFormats.EAN_13,
+      Html5QrcodeSupportedFormats.EAN_8,
+      Html5QrcodeSupportedFormats.UPC_A,
+      Html5QrcodeSupportedFormats.UPC_E,
+      Html5QrcodeSupportedFormats.ITF,
+      Html5QrcodeSupportedFormats.CODABAR
+    ];
+
+    const FORMATOS_QR = [
+      Html5QrcodeSupportedFormats.QR_CODE,
+      Html5QrcodeSupportedFormats.DATA_MATRIX
+    ];
+
+    function setStatus(msg, tipo = "") {
+      statusEl.textContent = msg;
+      statusEl.className = tipo;
+    }
+
+    function tocarBip() {
+      if (!audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = 1100;
+      gain.gain.value = 0.15;
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.12);
+    }
+
+    async function enviarParaPlanilha(codigo, formato) {
+      const token = tokenEl.value.trim();
+      if (!token) {
+        setStatus("Digite a chave secreta (PIN) antes de enviar.", "err");
+        return;
+      }
+
+      setStatus(`Enviando ${codigo}...`, "warn");
+      try {
+        const resp = await fetch(SCRIPT_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            token: token,
+            codigo: codigo,
+            formato: formato,
+            obs: obsEl.value.trim()
+          })
+        });
+        const json = await resp.json();
+        if (json.status === "ok") {
+          setStatus(`Salvo (${formato}): ${codigo}`, "ok");
+          adicionarHistorico(codigo, formato);
+        } else {
+          setStatus(`Erro no script: ${json.mensagem}`, "err");
+        }
+      } catch (e) {
+        setStatus("Erro de conexão ao enviar.", "err");
+      }
+    }
+
+    function adicionarHistorico(codigo, formato) {
+      const li = document.createElement("li");
+      const hora = new Date().toLocaleTimeString("pt-BR");
+      li.innerHTML = `<span><strong>${codigo}</strong> <small style="color:#9ca3af">(${formato})</small></span><span class="hora">${hora}</span>`;
+      historicoEl.prepend(li);
+      if (historicoEl.children.length > 15) historicoEl.lastChild.remove();
+    }
+
+    function onScanSuccess(decodedText, decodedResult) {
+      const agora = Date.now();
+      if (decodedText === ultimoCodigo && (agora - ultimaLeitura) < COOLDOWN_MS) return;
+
+      ultimoCodigo = decodedText;
+      ultimaLeitura = agora;
+
+      tocarBip();
+      if (navigator.vibrate) navigator.vibrate(80);
+
+      const formato = decodedResult?.result?.format?.formatName || (modoAtual === "qr" ? "QR_CODE" : "BARCODE");
+      enviarParaPlanilha(decodedText, formato);
+    }
+
+    async function iniciarCamera() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") await audioCtx.resume();
+
+      const formatos = modoAtual === "qr" ? FORMATOS_QR : FORMATOS_BARCODE;
+
+      const qrboxFunction = (viewfinderWidth, viewfinderHeight) => {
+        if (modoAtual === "qr") {
+          const lado = Math.floor(Math.min(viewfinderWidth, viewfinderHeight) * 0.65);
+          return { width: lado, height: lado };
+        }
+        return {
+          width: Math.floor(viewfinderWidth * 0.82),
+          height: Math.floor(Math.min(100, viewfinderHeight * 0.30))
+        };
+      };
+
+      scanner = new Html5Qrcode("reader", { formatsToSupport: formatos });
+
+      try {
+        await scanner.start(
+          { facingMode: "environment" },
+          { fps: 12, qrbox: qrboxFunction },
+          onScanSuccess
+        );
+        rodando = true;
+        btnStart.style.display = "none";
+        btnStop.style.display = "block";
+        laserEl.classList.toggle("visible", modoAtual === "barcode");
+        scanHintEl.textContent = modoAtual === "qr"
+          ? "Centralize o QR Code no quadrado"
+          : "Alinhe o código de barras na faixa vermelha";
+        scanHintEl.classList.add("visible");
+        setStatus(`Lendo ${modoAtual === "qr" ? "QR Code" : "Código de Barras"}...`);
+      } catch (err) {
+        setStatus("Não foi possível abrir a câmera. Verifique HTTPS e permissões.", "err");
+      }
+    }
+
+    async function pararCamera() {
+      if (scanner && rodando) {
+        await scanner.stop();
+        scanner.clear();
+        scanner = null;
+        rodando = false;
+      }
+      laserEl.classList.remove("visible");
+      scanHintEl.classList.remove("visible");
+      btnStop.style.display = "none";
+      btnStart.style.display = "block";
+      setStatus("Câmera parada.");
+    }
+
+    async function trocarModo(novoModo) {
+      if (modoAtual === novoModo) return;
+      modoAtual = novoModo;
+      btnModeBarcode.classList.toggle("active", modoAtual === "barcode");
+      btnModeQr.classList.toggle("active", modoAtual === "qr");
+
+      if (rodando) {
+        await pararCamera();
+        await iniciarCamera();
+      } else {
+        setStatus(`Modo selecionado: ${modoAtual === "qr" ? "QR Code" : "Código de Barras"}.`);
+      }
+    }
+
+    btnModeBarcode.addEventListener("click", () => trocarModo("barcode"));
+    btnModeQr.addEventListener("click", () => trocarModo("qr"));
+    btnStart.addEventListener("click", iniciarCamera);
+    btnStop.addEventListener("click", pararCamera);
+
+    document.getElementById("btnManual").addEventListener("click", () => {
+      const codigo = manualEl.value.trim();
+      if (!codigo) return;
+      enviarParaPlanilha(codigo, "MANUAL");
+      manualEl.value = "";
+    });
+  </script>
+</body>
+</html>
